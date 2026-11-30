@@ -9,6 +9,9 @@ on:
       channel:
         type: string
         description: Which channel would you like to send the message to?
+      payload:
+        type: string
+        description: Optional Block Kit Builder JSON with blocks and notification text
 
 env:
   SLACK_BOT_TOKEN: ${{ secrets.SLACK_BOT_TOKEN }}
@@ -17,7 +20,19 @@ jobs:
   custom-message:
     runs-on: macos-latest
     steps:
-      - uses: slackapi/slack-github-action@v1.26.0
+      - name: Send Block Kit message
+        if: inputs.payload != ''
+        uses: slackapi/slack-github-action@v1.26.0
+        with:
+          channel-id: ${{ inputs.channel }}
+          payload: |
+            {
+              "text": ${{ toJSON(fromJSON(inputs.payload).text || inputs.message) }},
+              "blocks": ${{ toJSON(fromJSON(inputs.payload).blocks) }}
+            }
+      - name: Send text message
+        if: inputs.payload == ''
+        uses: slackapi/slack-github-action@v1.26.0
         with:
           channel-id: ${{ inputs.channel }}
           payload: |
