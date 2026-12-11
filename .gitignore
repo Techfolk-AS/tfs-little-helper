@@ -11,6 +11,7 @@ __pycache__/
 *.tfplan
 *.tfvars
 *.tfvars.json
-infra/backend.hcl
+**/backend.hcl
 infra/imports.auto.tf.json
 crash.log
+gha-creds-*.json
