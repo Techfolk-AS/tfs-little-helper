@@ -8,41 +8,49 @@ on:
         description: What is the message you'd like to convey?
       channel:
         type: string
+        required: true
         description: Which channel would you like to send the message to?
       payload:
         type: string
         description: Optional Block Kit Builder JSON with blocks and notification text
 
-env:
-  SLACK_BOT_TOKEN: ${{ secrets.SLACK_BOT_TOKEN }}
+permissions:
+  contents: read
 
 jobs:
   custom-message:
-    runs-on: macos-latest
+    runs-on: ubuntu-latest
     steps:
       - name: Send Block Kit message
         if: inputs.payload != ''
-        uses: slackapi/slack-github-action@v1.26.0
+        uses: slackapi/slack-github-action@v4.1.0
         with:
-          channel-id: ${{ inputs.channel }}
+          method: chat.postMessage
+          token: ${{ secrets.SLACK_BOT_TOKEN }}
+          errors: true
           payload: |
             {
+              "channel": ${{ toJSON(inputs.channel) }},
               "text": ${{ toJSON(fromJSON(inputs.payload).text || inputs.message) }},
               "blocks": ${{ toJSON(fromJSON(inputs.payload).blocks) }}
             }
       - name: Send text message
         if: inputs.payload == ''
-        uses: slackapi/slack-github-action@v1.26.0
+        uses: slackapi/slack-github-action@v4.1.0
         with:
-          channel-id: ${{ inputs.channel }}
+          method: chat.postMessage
+          token: ${{ secrets.SLACK_BOT_TOKEN }}
+          errors: true
           payload: |
             {
+              "channel": ${{ toJSON(inputs.channel) }},
+              "text": ${{ toJSON(inputs.message) }},
               "blocks": [
                 {
                   "type": "section",
                   "text": {
                     "type": "mrkdwn",
-                    "text": "${{ inputs.message }}"
+                    "text": ${{ toJSON(inputs.message) }}
                   }
                 }
               ]
