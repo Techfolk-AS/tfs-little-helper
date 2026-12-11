@@ -1,0 +1,5 @@
+project_id           = "example-project"
+state_bucket         = "example-project-ventilation-tfstate"
+github_repository    = "example-org/example-repo"
+github_repository_id = "123456789"
+github_owner_id      = "12345678"
