@@ -1,0 +1,20 @@
+# Copy to terraform.tfvars, which is ignored by git. All values below are examples.
+project_id               = "example-project"
+state_bucket             = "example-project-ventilation-tfstate"
+image                    = "europe-north1-docker.pkg.dev/example-project/ventilation/runner@sha256:<digest>"
+calendar_service_account = "calendar@example-project.iam.gserviceaccount.com"
+notification_email       = "operator@example.com"
+active                   = false
+runner_environment = [
+  { name = "PROJECT_ID", value = "example-project" },
+  { name = "RESOURCE_CALENDAR_ID", value = "example@resource.calendar.google.com" },
+  { name = "CALENDAR_SERVICE_ACCOUNT", value = "calendar@example-project.iam.gserviceaccount.com" },
+  { name = "CALENDAR_SUBJECT", value = "calendar-reader@example.com" },
+  { name = "CALENDAR_SCOPE", value = "https://www.googleapis.com/auth/calendar" },
+  { name = "HELEN_SLACK_ID", value = "U_EXAMPLE_CONTACT_1" },
+  { name = "CHRISTOFFER_SLACK_ID", value = "U_EXAMPLE_CONTACT_2" },
+  { name = "EXPECTED_SLACK_BOT_USER_ID", value = "U_EXAMPLE_BOT" },
+  { name = "TEST_RECIPIENT_SLACK_ID", value = "U_EXAMPLE_OPERATOR" },
+  { name = "TIME_ZONE", value = "Europe/Oslo" },
+  { name = "LOOKAHEAD_DAYS", value = "60" },
+]

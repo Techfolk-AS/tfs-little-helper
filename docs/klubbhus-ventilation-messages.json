@@ -1,0 +1,14 @@
+{
+  "locale": "nb-NO",
+  "acknowledgement_emoji": "bufo-ok",
+  "first_message": "Hei! :bufo-wave:\n\nDu har booket *Klubbhuset* til *{{event_title}}* {{event_when}}.\n{{event_time_note}}\n\nVentilasjon må bestilles ved bruk *i helgene* eller *utenfor kl. 07.00–17.00 på hverdager*. Hvis det gjelder arrangementet ditt, kontakt <@{{helen_slack_id}}> eller <@{{christoffer_slack_id}}> og be dem bestille for hele tidsrommet. Gi beskjed *minst to dager før*.\n\nReager med :bufo-ok: når du har gitt beskjed, eller har sjekket at arrangementet ikke trenger ekstra ventilasjon. Da stopper påminnelsene for denne bookingen.",
+  "reminders": [
+    "En liten luftepåminnelse! :bufo-ack:\n\n*{{event_title}}* i *Klubbhuset* er {{event_when}}, og jeg har ikke registrert noen :bufo-ok: ennå.\n{{event_time_note}}\n\nBruk *i helgene* eller *utenfor kl. 07.00–17.00 på hverdager* krever at ventilasjon bestilles. Kontakt <@{{helen_slack_id}}> eller <@{{christoffer_slack_id}}> hvis det gjelder arrangementet ditt, helst *minst to dager før*.\n\nAllerede gitt beskjed, eller sjekket at ekstra ventilasjon ikke trengs? Reager med :bufo-ok: på denne eller en tidligere melding om bookingen, så stopper påminnelsene.",
+    "La oss få luft i planene! :bufo-all-good:\n\nDet mangler fortsatt en :bufo-ok: for *{{event_title}}* i *Klubbhuset* {{event_when}}.\n{{event_time_note}}\n\nSkal dere bruke lokalet *i helgene* eller *utenfor kl. 07.00–17.00 på hverdager*? Be <@{{helen_slack_id}}> eller <@{{christoffer_slack_id}}> bestille ventilasjon for hele arrangementet. Gi beskjed *minst to dager før*.\n\nNår du har gitt beskjed, eller sjekket at arrangementet ikke trenger ekstra ventilasjon, legg igjen :bufo-ok: på en av meldingene mine om bookingen. Én reaksjon er nok!",
+    "Ventilasjonssjekken melder seg igjen! :bufo-alarma:\n\n*{{event_title}}* i *Klubbhuset* {{event_when}} venter fortsatt på en :bufo-ok:.\n{{event_time_note}}\n\nHusk at ventilasjon må bestilles ved bruk *i helgene* eller *utenfor kl. 07.00–17.00 på hverdager*. Si fra til <@{{helen_slack_id}}> eller <@{{christoffer_slack_id}}> hvis dere trenger det, *minst to dager før*.\n\nHar du gitt beskjed, eller avklart at ekstra ventilasjon ikke er nødvendig? Reager med :bufo-ok: på denne eller en tidligere melding om bookingen. Da slutter jeg å mase!"
+  ],
+  "all_day_time_note": "_Dette er en heldagsbooking uten klokkeslett. Oppgi faktisk start- og sluttid når du ber om ventilasjon._",
+  "unknown_end_time_note": "_Sluttid mangler i kalenderen. Oppgi faktisk start- og sluttid når du ber om ventilasjon._",
+  "late_booking_note": "_Det er mindre enn to dager til arrangementet. Ta kontakt så snart som mulig hvis dere trenger ventilasjon._",
+  "test_only_prefix": "*TEST – {{variant_label}}*\n_Kun tekstprøve med et fiktivt arrangement. Ingen bestilling er nødvendig._"
+}

@@ -1,1 +1,16 @@
 .env
+.env.*
+!.env.example
+node_modules/
+dist/
+.local/
+__pycache__/
+.terraform/
+*.tfstate
+*.tfstate.*
+*.tfplan
+*.tfvars
+*.tfvars.json
+infra/backend.hcl
+infra/imports.auto.tf.json
+crash.log
