@@ -25,6 +25,8 @@ Etter vellykket import kan `infra/imports.auto.tf.json` fjernes. State ligger i 
 
 Endre standardverdier i `variables.tf`, eller overstyr dem i `private.auto.tfvars.json`: `schedule`, `time_zone`, `active`, `image`, `region`, `scheduler_region` og `runner_environment`. Ved endring av tidspunkt eller ukedager må også fraværsvarselet i `missed-run.promql` tilpasses. `TIME_ZONE` i runnerens miljø bestemmer datoer og daglig deduplisering, og bør følge `time_zone`.
 
+Standardplanen er `0 9 * * 1-5` i `Europe/Oslo`. Fraværsvarselet sjekker siste 25 timer bare mandag–fredag fra kl. 09.00 UTC, etter morgenkjøringen både sommer og vinter. Dette gir alarm ved uteblitt mandagskjøring uten helgevarsler. `python3 scripts/check_monitoring.py` fra repository-roten verifiserer helgegapet, mandag, sommer-/vintertid og manglende måledata med en installert `promtool` (verifisert med 3.7.3).
+
 ```sh
 terraform -chdir=infra plan -out=../.local/change.tfplan
 terraform -chdir=infra apply ../.local/change.tfplan
@@ -49,4 +51,4 @@ bucket = "<project>-ventilation-tfstate"
 prefix = "ventilation/terraform"
 ```
 
-Kjør init, og opprett først Artifact Registry og hemmelighetsbeholderen med `terraform apply -target=google_artifact_registry_repository.runner -target=google_secret_manager_secret.slack`. Legg bot-tokenet direkte i Secret Manager med `gcloud secrets versions add --data-file`, og bygg containeren til registeret. Kjør deretter en full plan/apply med `active = false`. Gjennomfør kalender-/Slack-testene før aktivering. Workspace-delegeringen må autoriseres separat i administrasjonen.
+Kjør init, importer den allerede opprettede state-bucketen med `terraform import google_storage_bucket.state <bucket>`, og opprett først Artifact Registry og hemmelighetsbeholderen med `terraform apply -target=google_artifact_registry_repository.runner -target=google_secret_manager_secret.slack`. Legg bot-tokenet direkte i Secret Manager med `gcloud secrets versions add --data-file`, og bygg containeren til registeret. Kjør deretter en full plan/apply med `active = false`. Gjennomfør kalender-/Slack-testene før aktivering. Workspace-delegeringen må autoriseres separat i administrasjonen.

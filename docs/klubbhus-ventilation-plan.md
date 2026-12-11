@@ -12,6 +12,7 @@ Dato: 11. desember 2026. Runner, vedvarende lagring og Google Cloud-oppsett er i
 - En :bufo-ok: på **hvilken som helst tidligere melding om samme booking** stopper alle videre påminnelser.
 - Alle meldinger skal være på norsk og bruke arbeidsområdets egendefinerte emojier.
 - I meldingene omtales ressursen som **Klubbhuset**.
+- Planlagt kjøring skjer kl. 09.00 mandag–fredag; helgebookinger er fortsatt med i oppslagene.
 
 Ordinær arbeidstid er 07.00–17.00 på hverdager. Hele helgen krever bestilt ventilasjon. Dette er informasjon til arrangøren; jobben sender påminnelser for alle bookinger.
 
@@ -33,7 +34,7 @@ Repositoryet er offentlig. Kalender-ID-er, personenes Slack-ID-er, prosjektkonfi
 
 | Del | Valg | Formål |
 | --- | --- | --- |
-| Planlegging | Cloud Scheduler i `europe-west1`, `0 9 * * *`, `Europe/Oslo` | Daglig kjøring kl. 09.00, også helger, med norsk sommer-/vintertid; Scheduler er ikke tilgjengelig i Finland |
+| Planlegging | Cloud Scheduler i `europe-west1`, `0 9 * * 1-5`, `Europe/Oslo` | Kjøring mandag–fredag kl. 09.00 med norsk sommer-/vintertid; Scheduler er ikke tilgjengelig i Finland |
 | Kjøring | Cloud Run Job, én task, i `europe-north1` | Kortvarig jobb uten en permanent webserver |
 | Implementering | TypeScript, pnpm, Google- og Slack-klienter | Et lite program med tydelige grensesnitt for kalender, lagring og Slack |
 | Tilstand | Firestore Native, regional database | Varig lagring av bookinger, meldinger, utsendinger og bekreftelser |
@@ -135,7 +136,7 @@ Render `event_when` med norsk dato og faktisk start/slutt i Europe/Oslo. Ved fle
 
 1. **Program og vedvarende tilstand.** Legg til TypeScript-prosjekt med pnpm, kalenderadapter, Slack-adapter, Firestore-lagring og render av de vedlagte tekstmalene. Implementer daglig deduplisering, reaksjonssjekk av hele meldingshistorikken og avstemming av endrede bookinger.
 2. **Målrettede tester.** Bruk syntetiske kalender-/Slack-data til reglene nedenfor. Test transaksjoner og samtidige kjøringer mot et isolert testnavnerom i den faktiske Firestore-databasen.
-3. **Cloud-oppsett.** Aktiver nødvendige API-er, opprett database, separate servicekontoer og Secret Manager-hemmeligheter. Bygg container til Artifact Registry og opprett Cloud Run Job med eksplisitt prosjekt og region. Legg oppsettet i et gjentakbart deploy-script.
+3. **Cloud-oppsett.** Terraform forvalter API-er, database, separate servicekontoer, IAM, Secret Manager-beholder, Artifact Registry, Cloud Run, Scheduler og varsler. Eksisterende ressurser importeres; state ligger i en privat GCS-bucket med versjonering. Bygg container og legg tokenverdien direkte i Secret Manager separat. Se [Terraform-veiledningen](../infra/README.md).
 4. **Tørrkjøring.** Kjør med ekte kalenderlesing og rapporter kandidatene uten utsending eller endring av produksjonens bekreftelser. Verifiser riktig ansvarlig og heldagstekst.
 5. **Privat integrasjonstest.** Bruk egen testtilstand og tvungen testmottaker Christoffer. Prøv første melding og alle tre varianter fra den faktiske Slack-botten. Reager på en eldre testmelding, og kjør igjen for å kontrollere at den bookingen stoppes. Kontroller også krasj-/retry-avstemming og at to samtidige kjøringer sender én melding.
 6. **Sett i drift.** Opprett Scheduler-jobben pauset, bekreft tilganger og meldingsflyt, sett `RUN_MODE=live` og aktiver den daglige planen. Logg én første live-kjøring og antall behandlete bookinger.

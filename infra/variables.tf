@@ -62,7 +62,7 @@ variable "active" {
 
 variable "schedule" {
   type    = string
-  default = "0 9 * * *"
+  default = "0 9 * * 1-5"
 }
 
 variable "time_zone" {

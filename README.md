@@ -1,6 +1,6 @@
 # Techfolks lille hjelper
 
-Daglige ventilasjonspåminnelser for bookinger av Klubbhuset. En Cloud Run Job leser ressurskalenderen 60 dager fremover og sender norske DMer fra den eksisterende Slack-botten. Cloud Scheduler kjører jobben kl. **09.00 Europe/Oslo** hver dag.
+Ventilasjonspåminnelser for bookinger av Klubbhuset. En Cloud Run Job leser ressurskalenderen 60 dager fremover og sender norske DMer fra den eksisterende Slack-botten. Cloud Scheduler kjører jobben kl. **09.00 Europe/Oslo mandag–fredag**. Helgebookinger er fortsatt med; det sendes ikke automatiske påminnelser på lørdag eller søndag.
 
 Alle bookinger får påminnelse. Meldingen forklarer at ventilasjon må bestilles i helgene og utenfor 07.00–17.00 på hverdager. Første melding følges av tre roterende påminnelsestekster. En **:bufo-ok:** på en hvilken som helst tidligere melding om bookingen stopper videre påminnelser. Firestore lagrer bekreftelsen varig per forekomst.
 
@@ -30,7 +30,7 @@ Sett `active = false` i privat Terraform-konfigurasjon under klargjøring. Da br
 
 ## Drift
 
-Kjøringer logger strukturerte sammendrag med `event=run_complete`. `errors > 0` gir exitkode 1. Terraform forvalter e-postvarsler om kjøringsfeil og om ingen vellykket kjøring er registrert på 25 timer. En loggbasert metrikk teller vellykkede kjøringer av produksjonsjobben, inkludert utrullingens tørrkjøring. Fraværskontrollen bruker PromQL fordi vanlig metric-absence har kortere maksimumsvindu enn et døgn.
+Kjøringer logger strukturerte sammendrag med `event=run_complete`. `errors > 0` gir exitkode 1. Terraform forvalter e-postvarsler om kjøringsfeil og om ingen vellykket kjøring er registrert på 25 timer. Fraværsvarselet vurderes bare mandag–fredag fra kl. 09.00 UTC (10.00 vintertid / 11.00 sommertid i Oslo), slik at helgepausen og mandag morgen ikke gir falske varsler. En loggbasert metrikk teller vellykkede kjøringer av produksjonsjobben, inkludert utrullingens tørrkjøring. Fraværskontrollen bruker PromQL fordi vanlig metric-absence har kortere maksimumsvindu enn et døgn.
 
 Pause daglig kjøring med `gcloud scheduler jobs pause ventilation-daily --location=<scheduler-region> --project=<project>`. Gjenoppta med `resume`. Manuell kjøring respekterer samme daglige deduplisering.
 

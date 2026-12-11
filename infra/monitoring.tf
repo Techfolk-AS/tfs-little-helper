@@ -7,6 +7,8 @@ resource "google_monitoring_notification_channel" "operator" {
   type         = "email"
   enabled      = true
   labels       = { email_address = var.notification_email }
+
+  depends_on = [google_project_service.api]
 }
 
 resource "google_logging_metric" "success" {
@@ -50,13 +52,13 @@ resource "google_monitoring_alert_policy" "failure" {
 }
 
 resource "google_monitoring_alert_policy" "missing" {
-  display_name          = "Ventilasjon: ingen vellykket kjøring på 25 timer"
+  display_name          = "Ventilasjon: manglende vellykket hverdagskjøring"
   combiner              = "OR"
   enabled               = var.active
   notification_channels = [google_monitoring_notification_channel.operator.name]
 
   conditions {
-    display_name = "No successful run in 25 hours"
+    display_name = "No successful run in 25 hours, weekdays after 09:00 UTC"
     condition_prometheus_query_language {
       query               = trimspace(file("${path.module}/missed-run.promql"))
       duration            = "300s"
@@ -66,7 +68,7 @@ resource "google_monitoring_alert_policy" "missing" {
 
   documentation {
     mime_type = "text/markdown"
-    content   = "Sjekk at Cloud Scheduler-jobben er aktiv og at den daglige Cloud Run-jobben fullfører uten feil. Ordinær kjøring er kl. 09.00 Europe/Oslo."
+    content   = "Sjekk at Cloud Scheduler-jobben er aktiv og at Cloud Run-jobben fullfører uten feil. Ordinær kjøring er kl. 09.00 Europe/Oslo mandag–fredag. Fraværsvarselet sjekker siste 25 timer, bare på hverdager fra kl. 09.00 UTC (10.00 vintertid / 11.00 sommertid i Oslo), slik at helgepausen og mandag morgen ikke gir falske varsler."
   }
 
   depends_on = [google_logging_metric.success]
