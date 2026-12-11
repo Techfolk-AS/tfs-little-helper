@@ -4,6 +4,16 @@ Terraform forvalter påminnelsestjenesten i et eksisterende GCP-prosjekt. Prosje
 
 Krever Terraform 1.7+ (verifisert med 1.13.5), gcloud og Google Application Default Credentials med tilgang til prosjektet. Google-provider er låst i `.terraform.lock.hcl`. Bruk `gcloud auth application-default login` hvis nødvendig.
 
+## Automatisk utrulling
+
+Arbeidsflyten `Ventilation checks and deployment` validerer pull requests uten produksjonstilgang. Push til `main`, inkludert merge, bygger og publiserer runneren og bruker Terraform til å rulle ut det nye imagets immutable digest til begge Cloud Run-jobbene. Jobben venter på kode-, Terraform- og overvåkingstestene i samme arbeidsflyt. Den kan også startes med `workflow_dispatch` fra `main`.
+
+Produksjonsmiljøet i GitHub heter `production` og tillater bare `main`. Workload Identity Federation kontrollerer repository-ID, eier-ID, branch, miljø, arbeidsflyt og hendelsestype. Det finnes ingen nedlastet Google-servicekontonøkkel. [Bootstrap-oppsettet](bootstrap/README.md) forvalter denne koblingen i separat state og kjøres av en administrator ved førstegangsoppsett eller endring av utrullingstilgangen.
+
+Miljøhemmeligheten `TFVARS_JSON` inneholder privat appkonfigurasjon. `GCP_WORKLOAD_IDENTITY_PROVIDER` og `GCP_DEPLOY_SERVICE_ACCOUNT` identifiserer federeringen. Bot-tokenet forblir i Secret Manager. Pipeline skriver konfigurasjonen til private midlertidige filer og maskerer innholdet i logger. Ingen state- eller planfiler lastes opp som offentlige build-artifacts.
+
+Image fra `TFVARS_JSON` overstyres alltid med digest fra den aktuelle byggingen. Ved senere manuelle Terraform-endringer må lokalt `image` oppdateres fra den kjørende Cloud Run-jobben først; den lokale konfigurasjonen er et øyeblikksbilde fra importen. Endringer i privat appkonfigurasjon gjøres i `TFVARS_JSON`; endringer i infrastrukturens standardverdier gjøres i kildekoden.
+
 ## Eksisterende utrulling
 
 Dette er en engangsmigrering. Kjør fra repository-roten med den eksisterende private `.local/runner-env.json` tilgjengelig:

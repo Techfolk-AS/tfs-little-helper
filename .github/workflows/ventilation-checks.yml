@@ -1,5 +1,6 @@
-name: Ventilation runner checks
+name: Ventilation checks and deployment
 on:
+  workflow_dispatch:
   pull_request:
     paths:
       - 'src/**'
@@ -17,8 +18,12 @@ on:
     paths:
       - 'src/**'
       - 'test/**'
+      - 'docs/klubbhus-ventilation-messages.json'
       - 'package.json'
       - 'pnpm-*.yaml'
+      - 'tsconfig.json'
+      - 'Dockerfile'
+      - '.github/workflows/ventilation-checks.yml'
       - 'infra/**'
       - 'scripts/**'
 permissions:
@@ -47,10 +52,13 @@ jobs:
         with:
           terraform_version: '1.13.5'
           terraform_wrapper: false
-      - run: terraform fmt -check
+      - run: terraform fmt -check -recursive
       - run: terraform init -backend=false -input=false -lockfile=readonly
       - run: terraform validate
-      - run: python3 -m py_compile ../scripts/prepare_terraform.py
+      - run: terraform -chdir=bootstrap init -backend=false -input=false -lockfile=readonly
+      - run: terraform -chdir=bootstrap validate
+      - run: python3 -m py_compile ../scripts/*.py
+      - run: python3 -m unittest discover -s ../test -p '*_test.py'
       - name: Install promtool
         working-directory: ${{ runner.temp }}
         env:
@@ -63,3 +71,67 @@ jobs:
           sha256sum --check --ignore-missing sha256sums.txt
           tar -xzf "$archive" --strip-components=1 "prometheus-${PROMETHEUS_VERSION}.linux-amd64/promtool"
       - run: python3 ../scripts/check_monitoring.py --promtool="$RUNNER_TEMP/promtool"
+  deploy:
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    needs: [check, terraform]
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    environment: production
+    concurrency:
+      group: ventilation-production
+      cancel-in-progress: false
+    permissions:
+      contents: read
+      id-token: write
+    env:
+      TF_IN_AUTOMATION: 'true'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Load private deployment configuration
+        id: config
+        env:
+          TFVARS_JSON: ${{ secrets.TFVARS_JSON }}
+        run: python3 scripts/deployment_config.py
+      - uses: google-github-actions/auth@v3
+        id: google_auth
+        with:
+          project_id: ${{ steps.config.outputs.project_id }}
+          workload_identity_provider: ${{ secrets.GCP_WORKLOAD_IDENTITY_PROVIDER }}
+          service_account: ${{ secrets.GCP_DEPLOY_SERVICE_ACCOUNT }}
+          token_format: access_token
+          access_token_lifetime: 3600s
+      - name: Configure deployment credentials
+        env:
+          DEPLOYMENT_TOKEN: ${{ steps.google_auth.outputs.access_token }}
+        run: |
+          printf 'GOOGLE_OAUTH_ACCESS_TOKEN=%s\n' "$DEPLOYMENT_TOKEN" >> "$GITHUB_ENV"
+          printf 'CLOUDSDK_AUTH_ACCESS_TOKEN=%s\n' "$DEPLOYMENT_TOKEN" >> "$GITHUB_ENV"
+      - uses: google-github-actions/setup-gcloud@v3
+      - uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: '1.13.5'
+          terraform_wrapper: false
+      - name: Build and push runner
+        id: image
+        env:
+          PROJECT_ID: ${{ steps.config.outputs.project_id }}
+          REGION: ${{ steps.config.outputs.region }}
+        run: |
+          gcloud auth configure-docker "${REGION}-docker.pkg.dev" --quiet
+          repository="${REGION}-docker.pkg.dev/${PROJECT_ID}/ventilation/runner"
+          image="${repository}:${GITHUB_SHA}"
+          docker build --tag="$image" .
+          docker push "$image"
+          digest="$(gcloud artifacts docker images describe "$image" --project="$PROJECT_ID" --format='value(image_summary.digest)')"
+          test -n "$digest"
+          printf 'image=%s@%s\n' "$repository" "$digest" >> "$GITHUB_OUTPUT"
+      - name: Initialize Terraform state
+        run: terraform -chdir=infra init -backend-config=backend.hcl -input=false -lockfile=readonly
+      - name: Plan deployment
+        env:
+          RUNNER_IMAGE: ${{ steps.image.outputs.image }}
+        run: terraform -chdir=infra plan -input=false -lock-timeout=5m -var="image=${RUNNER_IMAGE}" -out="$RUNNER_TEMP/deployment.tfplan"
+      - name: Apply deployment
+        run: terraform -chdir=infra apply -input=false -lock-timeout=5m "$RUNNER_TEMP/deployment.tfplan"
