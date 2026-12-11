@@ -5,7 +5,7 @@ Dato: 11. desember 2026. Status: plan og meldingsutkast er klare; den planlagte 
 ## Avtalt oppførsel
 
 - Send DM til ansvarlig for **alle** bookinger av **KG31-2-Klubbhus (50)**.
-- Forklar i meldingen at arrangementer utenfor normal arbeidstid, **07.00–17.00**, trenger bestilt ventilasjon.
+- Forklar i meldingen at ventilasjon må bestilles **i helgene, uansett klokkeslett**, og **utenfor kl. 07.00–17.00 på hverdager**.
 - Be arrangøren kontakte Helén Dyb eller Christoffer Jahren, med faktiske Slack-omtaler, minst to dager før.
 - Arrangøren reagerer med **:bufo-ok:** når beskjed om bestilling er gitt, eller behovet er vurdert og ekstra ventilasjon ikke trengs.
 - Send en første melding og deretter maksimalt én påminnelse per booking per norsk kalenderdag. Roter mellom tre påminnelsestekster.
@@ -13,7 +13,7 @@ Dato: 11. desember 2026. Status: plan og meldingsutkast er klare; den planlagte 
 - Alle meldinger skal være på norsk og bruke arbeidsområdets egendefinerte emojier.
 - I meldingene omtales ressursen som **Klubbhuset**.
 
-07.00–17.00 er informasjon til arrangøren. Jobben filtrerer ikke bort bookinger på grunnlag av klokkeslett eller ukedag.
+Ordinær arbeidstid er 07.00–17.00 på hverdager. Hele helgen krever bestilt ventilasjon. Dette er informasjon til arrangøren; jobben sender påminnelser for alle bookinger.
 
 ## Funn som påvirker løsningen
 
@@ -121,7 +121,7 @@ CALENDAR_AUTH_MODE=service-account|oauth
 
 ## Meldinger og prøver
 
-Tekstmalene ligger i [klubbhus-ventilation-messages.json](./klubbhus-ventilation-messages.json): én første melding og tre roterende påminnelser. Alle fire ble sendt privat til Christoffer 11. desember og oppdatert med regelen om 07.00–17.00. Prøvene viser tekstene; integrasjonstesten i utrullingsplanen verifiserer den automatiske meldingsflyten.
+Tekstmalene ligger i [klubbhus-ventilation-messages.json](./klubbhus-ventilation-messages.json): én første melding og tre roterende påminnelser. Alle fire ble sendt privat til Christoffer 11. desember og oppdatert med regelen om helger og bruk utenfor 07.00–17.00 på hverdager. Prøvene viser tekstene; integrasjonstesten i utrullingsplanen verifiserer den automatiske meldingsflyten.
 
 De verifiserte emojiene er :bufo-wave:, :bufo-ack:, :bufo-all-good:, :bufo-alarma: og :bufo-ok:. Kontaktpersoner blir Slack-omtaler med konfigurerte bruker-ID-er. Produksjonsmeldingen får også en tydelig kalenderlenke.
 
