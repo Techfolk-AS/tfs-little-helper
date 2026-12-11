@@ -80,7 +80,8 @@ gcloud('run', 'jobs', 'add-iam-policy-binding', job, f'--region={region}', f'--m
 gcloud('scheduler', 'jobs', 'update' if schedule_exists else 'create', 'http', schedule, f'--location={scheduler_region}',
        '--schedule=0 9 * * *', '--time-zone=Europe/Oslo', '--http-method=POST',
        f'--uri=https://run.googleapis.com/v2/projects/{project}/locations/{region}/jobs/{job}:run',
-       f'--oauth-service-account-email={scheduler}', '--message-body={}', '--headers=Content-Type=application/json',
+       f'--oauth-service-account-email={scheduler}', '--message-body={}',
+       '--update-headers=Content-Type=application/json' if schedule_exists else '--headers=Content-Type=application/json',
        '--attempt-deadline=60s', '--max-retry-attempts=3', '--min-backoff=30s', '--max-backoff=300s', '--format=none')
 if args.activate:
     gcloud('scheduler', 'jobs', 'resume', schedule, f'--location={scheduler_region}')
