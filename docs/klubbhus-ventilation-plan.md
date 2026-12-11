@@ -1,6 +1,6 @@
 # Plan: daglige påminnelser om ventilasjon i Klubbhuset
 
-Dato: 11. desember 2026. Status: plan og meldingsutkast er klare; den planlagte jobben er ikke satt i drift.
+Dato: 11. desember 2026. Runner, vedvarende lagring og Google Cloud-oppsett er implementert. Se [README](../README.md) for gjeldende utrulling og drift.
 
 ## Avtalt oppførsel
 
@@ -23,9 +23,9 @@ Tre av de fire bookingene var heldagsbookinger. Jobben skal vise dato og be om f
 
 Felleskalenderen kan stå som arrangør, og en felleskonto kan stå som oppretter. Slike adresser identifiserer ikke nødvendigvis personen som skal få en DM.
 
-Det finnes allerede en Slack-app brukt av repositoryets påminnelser. Bot-tokenet finnes som GitHub Actions-hemmelighet, men tilgangene og tilgjengeligheten for Cloud Run må avklares under implementeringen. Interaktiv kalender-/Slack-tilgang i planleggingsøkten er ikke backend-autentisering.
+Den eksisterende Slack-appen **Techfolks lille hjelper** brukes som avsender. Nødvendige scopes er lagt til, bot-tokenet ligger i Secret Manager, og runneren kontrollerer botens bruker-ID før utsending.
 
-Et eksisterende Google Cloud-prosjekt for Klubbhuset er tilgjengelig med aktiv fakturering. Kalender-API-et er aktivert; Cloud Run, Cloud Scheduler, Artifact Registry og Secret Manager må klargjøres, og en Firestore-database må opprettes. Bruk eksplisitt prosjektvalg i alle kommandoer.
+Det eksisterende Google Cloud-prosjektet for Klubbhuset brukes med aktiv fakturering. Cloud Run, Cloud Scheduler, Artifact Registry, Secret Manager og Firestore er klargjort. Bruk eksplisitt prosjektvalg i alle kommandoer. Kalenderen leses med den eksisterende Workspace-delegeringen; direkte deling til den nye servicekontoen ble avvist.
 
 Repositoryet er offentlig. Kalender-ID-er, personenes Slack-ID-er, prosjektkonfigurasjon, private meldingslenker og hemmeligheter holdes utenfor de versjonerte planfilene.
 
@@ -33,7 +33,7 @@ Repositoryet er offentlig. Kalender-ID-er, personenes Slack-ID-er, prosjektkonfi
 
 | Del | Valg | Formål |
 | --- | --- | --- |
-| Planlegging | Cloud Scheduler, `0 9 * * *`, `Europe/Oslo` | Daglig kjøring kl. 09.00, også helger, med norsk sommer-/vintertid |
+| Planlegging | Cloud Scheduler i `europe-west1`, `0 9 * * *`, `Europe/Oslo` | Daglig kjøring kl. 09.00, også helger, med norsk sommer-/vintertid; Scheduler er ikke tilgjengelig i Finland |
 | Kjøring | Cloud Run Job, én task, i `europe-north1` | Kortvarig jobb uten en permanent webserver |
 | Implementering | TypeScript, pnpm, Google- og Slack-klienter | Et lite program med tydelige grensesnitt for kalender, lagring og Slack |
 | Tilstand | Firestore Native, regional database | Varig lagring av bookinger, meldinger, utsendinger og bekreftelser |
@@ -59,15 +59,17 @@ Hver forekomst i en gjentakende serie behandles selvstendig. Bruk en hash av res
 
 ## Tilstand og daglig flyt
 
-Lagre ett dokument per forekomst og en underkolleksjon med samtlige sendte meldinger.
+Lagre ett dokument per forekomst. Alle sendte meldingsreferanser ligger i dokumentets `messages`-array. Live- og testkjøringer har separate navnerom under `ventilation/{namespace}`.
 
 | Dokument | Viktige felt |
 | --- | --- |
-| `bookings/{bookingKey}` | kalender-/event-ID, serieidentitet, siste eventdata, ansvarlig person, Slack-mottaker, status, `acknowledgedAt`, `ackMessageTs`, `lastSentLocalDate`, antall sendte påminnelser |
-| `bookings/{bookingKey}/messages/{sendId}` | DM-kanal, meldingens `ts` som streng, variant, sendt tidspunkt, lokal dato, siste reaksjonssjekk |
-| `deliveries/{sendId}` | deterministisk booking-/dato-nøkkel, `pending/sent/uncertain`, låseutløp og Slack-resultat |
+| `bookings/{bookingKey}` | siste eventdata, ansvarlig person, status, `acknowledgedAt`, `ackMessageTs`, `lastSentLocalDate`, alle meldingsreferanser og eventuell `pending`-utsending |
+| `messages` i bookingdokumentet | DM-kanal, meldingens `ts` som streng, mottaker, variant og lokal dato |
+| `pending` i bookingdokumentet | deterministisk booking-/dato-nøkkel, kanal, mottaker, variant og reservasjonstid; lagres i en transaksjon før sending |
 | `runs/{runId}` | start/slutt, lest/sendt/bekreftet/feilet, kjøremodus |
-| `ownerOverrides/{bookingKey}` | eksplisitt ansvarlig når kalenderdata ikke identifiserer en person |
+| `locks/runner` | kjøringens ID og låseutløp |
+
+Eieroverstyringer settes med `OWNER_OVERRIDES_JSON` i privat miljøkonfigurasjon.
 
 Daglig behandling:
 
@@ -132,7 +134,7 @@ Render `event_when` med norsk dato og faktisk start/slutt i Europe/Oslo. Ved fle
 ## Implementering og utrulling
 
 1. **Program og vedvarende tilstand.** Legg til TypeScript-prosjekt med pnpm, kalenderadapter, Slack-adapter, Firestore-lagring og render av de vedlagte tekstmalene. Implementer daglig deduplisering, reaksjonssjekk av hele meldingshistorikken og avstemming av endrede bookinger.
-2. **Målrettede tester.** Bruk syntetiske kalender-/Slack-data til reglene nedenfor. Bruk Firestore-emulator for transaksjoner og samtidig kjøring.
+2. **Målrettede tester.** Bruk syntetiske kalender-/Slack-data til reglene nedenfor. Test transaksjoner og samtidige kjøringer mot et isolert testnavnerom i den faktiske Firestore-databasen.
 3. **Cloud-oppsett.** Aktiver nødvendige API-er, opprett database, separate servicekontoer og Secret Manager-hemmeligheter. Bygg container til Artifact Registry og opprett Cloud Run Job med eksplisitt prosjekt og region. Legg oppsettet i et gjentakbart deploy-script.
 4. **Tørrkjøring.** Kjør med ekte kalenderlesing og rapporter kandidatene uten utsending eller endring av produksjonens bekreftelser. Verifiser riktig ansvarlig og heldagstekst.
 5. **Privat integrasjonstest.** Bruk egen testtilstand og tvungen testmottaker Christoffer. Prøv første melding og alle tre varianter fra den faktiske Slack-botten. Reager på en eldre testmelding, og kjør igjen for å kontrollere at den bookingen stoppes. Kontroller også krasj-/retry-avstemming og at to samtidige kjøringer sender én melding.

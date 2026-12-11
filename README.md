@@ -1,0 +1,39 @@
+# Techfolks lille hjelper
+
+Daglige ventilasjonspåminnelser for bookinger av Klubbhuset. En Cloud Run Job leser ressurskalenderen 60 dager fremover og sender norske DMer fra den eksisterende Slack-botten. Cloud Scheduler kjører jobben kl. **09.00 Europe/Oslo** hver dag.
+
+Alle bookinger får påminnelse. Meldingen forklarer at ventilasjon må bestilles i helgene og utenfor 07.00–17.00 på hverdager. Første melding følges av tre roterende påminnelsestekster. En **:bufo-ok:** på en hvilken som helst tidligere melding om bookingen stopper videre påminnelser. Firestore lagrer bekreftelsen varig per forekomst.
+
+## Utvikling
+
+Krever Node.js 26 og pnpm. Kjør `pnpm install --frozen-lockfile`, `pnpm check` og `pnpm build`. Tekstmalene ligger i [meldingsfilen](docs/klubbhus-ventilation-messages.json).
+
+Kopier `.env.example` til `.env` for lokal utvikling. Google-klientene bruker Application Default Credentials. Lokalt kan `NODE_EXTRA_CA_CERTS` peke på en nødvendig bedrifts-CA; TLS-kontroll skal være aktiv. Kjør `pnpm dev` for tørrkjøring. Bot-tokenet skal aldri sjekkes inn.
+
+## Google Cloud og Slack
+
+- Opprett hemmeligheten `ventilation-slack-bot-token` i Secret Manager med tokenet til **Techfolks lille hjelper**. Bruk `gcloud secrets create` / `versions add` med `--data-file`, slik at verdien ikke havner i shellhistorikken.
+- Slack-appen trenger `chat:write`, `im:write`, `users:read`, `users:read.email`, `reactions:read` og `im:history`. Installer appen på nytt etter endring av scopes.
+- Sett `EXPECTED_SLACK_BOT_USER_ID` til den verifiserte botbrukeren. Runneren avviser personlige tokens og en annen bots token. Avsendernavnet kommer fra den eksisterende appen.
+- Kalenderen kan deles direkte med kalender-servicekontoen, med lesetilgang. En kortvarig token med `calendar.events.readonly` hentes via IAM impersonation.
+- Alternativt kan en allerede godkjent Workspace-delegering brukes ved å sette `CALENDAR_SUBJECT`. `CALENDAR_SCOPE` må være en scope denne delegeringen faktisk tillater. Det eksisterende oppsettet bruker `https://www.googleapis.com/auth/calendar`; runnerens kalenderadapter utfører bare GET-kall. En privat nøkkelfil er ikke nødvendig. Kjørekontoens Token Creator-tilgang gjelder den konkrete kalender-servicekontoen.
+
+Opprett en **privat**, git-ignorert `.local/runner-env.json` med feltene fra `.env.example`, uten `SLACK_BOT_TOKEN`. Sett også `TEST_RECIPIENT_SLACK_ID` til operatørens bruker-ID. Prosjekt, kalender-ID, bruker-ID-er og delegert konto holdes i denne filen.
+
+Kjør `python3 scripts/deploy.py`. Scriptet oppretter API-er, servicekontoer, Firestore og Artifact Registry ved behov, bygger containeren og oppretter to jobber. Produksjonsjobben starter i **dry-run**, og Scheduler er **pauset**. Testjobben bruker en fiktiv booking, egen Firestore-tilstand og bare den konfigurerte testmottakeren. `--image` kan brukes til å distribuere en eksisterende tag eller digest. Kjøring og lagring bruker `REGION` (standard `europe-north1`); Scheduler bruker `SCHEDULER_REGION` (standard `europe-west1`), fordi Scheduler ikke er tilgjengelig i Finland.
+
+Kjør testjobben med `gcloud run jobs execute ventilation-reminders-test --region=<region> --project=<project>`. Kjør den igjen samme dag for å verifisere at ingen ny melding sendes. `--update-env-vars=TEST_NOW=<RFC3339>` kan simulere neste dag i testjobben. Reager på den første testmeldingen og kjør igjen for å verifisere at en eldre melding stopper påminnelsene. `PREVIEW_VARIANTS=true` i testmodus sender de fire tekstvariantene privat. Testdatoer og fixtures avvises i live-modus.
+
+Når tilgang, testflyt og Scheduler-kallet er verifisert, kjør `python3 scripts/deploy.py --image=<verifisert-image> --activate`. Produksjonsjobben settes da til live og Scheduler aktiveres. Første ordinære utsending skjer ved neste kl. 09.00 norsk tid.
+
+## Drift
+
+Kjøringer logger strukturerte sammendrag med `event=run_complete`. `errors > 0` gir exitkode 1. `python3 scripts/monitoring.py --project=<project> --email=<operatør>` oppretter e-postvarsler om kjøringsfeil og om ingen vellykket kjøring er registrert på 25 timer. En loggbasert metrikk teller vellykkede kjøringer av produksjonsjobben, inkludert utrullingens tørrkjøring. Fraværskontrollen bruker PromQL fordi vanlig metric-absence har kortere maksimumsvindu enn et døgn.
+
+Pause daglig kjøring med `gcloud scheduler jobs pause ventilation-daily --location=<scheduler-region> --project=<project>`. Gjenoppta med `resume`. Manuell kjøring respekterer samme daglige deduplisering.
+
+Tilstanden ligger under `ventilation/live` og `ventilation/test-*`. Hver booking lagrer alle meldingstidsstemplene, siste utsendingsdato og eventuell bekreftelse. En kjørelås varer 15 minutter; Cloud Run stopper tasken etter 10 minutter. En Firestore-transaksjon reserverer utsendingen før Slack kalles. Uavklarte utsendinger gjenfinnes i botens DM-historikk ved hjelp av en ugjennomsiktig metadata-ID. Hvis meldingen ikke kan gjenfinnes, beholdes `pending` og saken varsles i loggen. Kontroller samtalen før `pending` eventuelt nullstilles manuelt.
+
+`needs_owner` betyr at en person ikke kunne knyttes til bookingen. Sett `OWNER_OVERRIDES_JSON` med event-ID som nøkkel og ansvarlig e-post som verdi, eller `EMAIL_ALIASES_JSON` for e-postaliaser. Felleskontoer og eksterne eiere får ikke automatisk en annen persons DM.
+
+Bekreftelser beholdes ved endring av tid/tittel og når en booking flyttes ut/inn av horisonten. Gjentakende forekomster bekreftes hver for seg. Heldagsbookinger ber om faktiske klokkeslett. Avlyste bookinger og bookinger hvor ressursen fjernes, stopper videre påminning.
