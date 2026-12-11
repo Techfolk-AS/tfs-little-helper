@@ -51,8 +51,15 @@ jobs:
       - run: terraform init -backend=false -input=false -lockfile=readonly
       - run: terraform validate
       - run: python3 -m py_compile ../scripts/prepare_terraform.py
-      - run: python3 ../scripts/check_monitoring.py --write-only ../.local/monitoring-tests.json
-      - run: >-
-          docker run --rm --entrypoint=/bin/promtool
-          -v "$GITHUB_WORKSPACE:/workspace" -w /workspace
-          prom/prometheus:v3.7.3 test rules .local/monitoring-tests.json
+      - name: Install promtool
+        working-directory: ${{ runner.temp }}
+        env:
+          PROMETHEUS_VERSION: '3.7.3'
+        run: |
+          archive="prometheus-${PROMETHEUS_VERSION}.linux-amd64.tar.gz"
+          release="https://github.com/prometheus/prometheus/releases/download/v${PROMETHEUS_VERSION}"
+          curl --fail --silent --show-error --location --retry 3 --output "$archive" "$release/$archive"
+          curl --fail --silent --show-error --location --retry 3 --output sha256sums.txt "$release/sha256sums.txt"
+          sha256sum --check --ignore-missing sha256sums.txt
+          tar -xzf "$archive" --strip-components=1 "prometheus-${PROMETHEUS_VERSION}.linux-amd64/promtool"
+      - run: python3 ../scripts/check_monitoring.py --promtool="$RUNNER_TEMP/promtool"
