@@ -1,0 +1,1 @@
+(sum(sum_over_time({__name__="logging.googleapis.com/user/ventilation_success", monitored_resource="cloud_run_job", job_name="ventilation-reminders"}[25h])) == 0) or absent_over_time({__name__="logging.googleapis.com/user/ventilation_success", monitored_resource="cloud_run_job", job_name="ventilation-reminders"}[25h])

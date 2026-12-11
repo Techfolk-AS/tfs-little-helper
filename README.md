@@ -20,15 +20,17 @@ Kopier `.env.example` til `.env` for lokal utvikling. Google-klientene bruker Ap
 
 Opprett en **privat**, git-ignorert `.local/runner-env.json` med feltene fra `.env.example`, uten `SLACK_BOT_TOKEN`. Sett også `TEST_RECIPIENT_SLACK_ID` til operatørens bruker-ID. Prosjekt, kalender-ID, bruker-ID-er og delegert konto holdes i denne filen.
 
-Kjør `python3 scripts/deploy.py`. Scriptet oppretter API-er, servicekontoer, Firestore og Artifact Registry ved behov, bygger containeren og oppretter to jobber. Produksjonsjobben starter i **dry-run**, og Scheduler er **pauset**. Testjobben bruker en fiktiv booking, egen Firestore-tilstand og bare den konfigurerte testmottakeren. `--image` kan brukes til å distribuere en eksisterende tag eller digest. Kjøring og lagring bruker `REGION` (standard `europe-north1`); Scheduler bruker `SCHEDULER_REGION` (standard `europe-west1`), fordi Scheduler ikke er tilgjengelig i Finland.
+Infrastrukturen forvaltes med [Terraform](infra/README.md): API-er, servicekontoer, avgrensede IAM-tilganger, Firestore, Artifact Registry, Secret Manager, to Cloud Run-jobber, Scheduler og varsler. Ressursene er samlet i det eksisterende GCP-prosjektet for Klubbhuset. Kalender-servicekontoen og Workspace-delegeringen finnes fra før. Kjøring og lagring bruker `europe-north1`; Scheduler bruker `europe-west1`, fordi Scheduler ikke er tilgjengelig i Finland.
+
+Terraform bruker en privat GCS-backend med versjonering og låsing. Hemmelighetsverdier legges inn direkte i Secret Manager; Terraform forvalter bare beholderen og tilgangen. Privat konfigurasjon, import-ID-er og state skal ikke sjekkes inn. De tidligere deploy- og monitoring-scriptene er erstattet av Terraform.
 
 Kjør testjobben med `gcloud run jobs execute ventilation-reminders-test --region=<region> --project=<project>`. Kjør den igjen samme dag for å verifisere at ingen ny melding sendes. `--update-env-vars=TEST_NOW=<RFC3339>` kan simulere neste dag i testjobben. Reager på den første testmeldingen og kjør igjen for å verifisere at en eldre melding stopper påminnelsene. `PREVIEW_VARIANTS=true` i testmodus sender de fire tekstvariantene privat. Testdatoer og fixtures avvises i live-modus.
 
-Når tilgang, testflyt og Scheduler-kallet er verifisert, kjør `python3 scripts/deploy.py --image=<verifisert-image> --activate`. Produksjonsjobben settes da til live og Scheduler aktiveres. Første ordinære utsending skjer ved neste kl. 09.00 norsk tid.
+Sett `active = false` i privat Terraform-konfigurasjon under klargjøring. Da bruker produksjonsjobben **dry-run**, Scheduler er **pauset** og driftsvarslene er deaktivert. Testjobben bruker en fiktiv booking, egen Firestore-tilstand og bare den konfigurerte testmottakeren. Når tilgang og testflyt er verifisert, sett `active = true`, gjennomgå planen og bruk `terraform apply`.
 
 ## Drift
 
-Kjøringer logger strukturerte sammendrag med `event=run_complete`. `errors > 0` gir exitkode 1. `python3 scripts/monitoring.py --project=<project> --email=<operatør>` oppretter e-postvarsler om kjøringsfeil og om ingen vellykket kjøring er registrert på 25 timer. En loggbasert metrikk teller vellykkede kjøringer av produksjonsjobben, inkludert utrullingens tørrkjøring. Fraværskontrollen bruker PromQL fordi vanlig metric-absence har kortere maksimumsvindu enn et døgn.
+Kjøringer logger strukturerte sammendrag med `event=run_complete`. `errors > 0` gir exitkode 1. Terraform forvalter e-postvarsler om kjøringsfeil og om ingen vellykket kjøring er registrert på 25 timer. En loggbasert metrikk teller vellykkede kjøringer av produksjonsjobben, inkludert utrullingens tørrkjøring. Fraværskontrollen bruker PromQL fordi vanlig metric-absence har kortere maksimumsvindu enn et døgn.
 
 Pause daglig kjøring med `gcloud scheduler jobs pause ventilation-daily --location=<scheduler-region> --project=<project>`. Gjenoppta med `resume`. Manuell kjøring respekterer samme daglige deduplisering.
 
