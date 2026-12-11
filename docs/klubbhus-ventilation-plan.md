@@ -11,6 +11,7 @@ Dato: 11. desember 2026. Status: plan og meldingsutkast er klare; den planlagte 
 - Send en første melding og deretter maksimalt én påminnelse per booking per norsk kalenderdag. Roter mellom tre påminnelsestekster.
 - En :bufo-ok: på **hvilken som helst tidligere melding om samme booking** stopper alle videre påminnelser.
 - Alle meldinger skal være på norsk og bruke arbeidsområdets egendefinerte emojier.
+- I meldingene omtales ressursen som **Klubbhuset**.
 
 07.00–17.00 er informasjon til arrangøren. Jobben filtrerer ikke bort bookinger på grunnlag av klokkeslett eller ukedag.
 
