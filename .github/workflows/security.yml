@@ -7,4 +7,3 @@ jobs:
     uses: Techfolk-AS/.github/.github/workflows/reusable-gitleaks.yml@main
   grype:
     uses: Techfolk-AS/.github/.github/workflows/reusable-grype.yml@main
-

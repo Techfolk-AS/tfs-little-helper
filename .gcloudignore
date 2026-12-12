@@ -1,8 +1,7 @@
 *
 !Dockerfile
 !package.json
-!pnpm-lock.yaml
-!pnpm-workspace.yaml
+!bun.lock
 !tsconfig.json
 !src/
 !src/**

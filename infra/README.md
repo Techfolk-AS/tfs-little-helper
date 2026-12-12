@@ -2,7 +2,7 @@
 
 Terraform forvalter påminnelsestjenesten i et eksisterende GCP-prosjekt. Prosjektet, fakturering og eksisterende kalender-servicekonto med Workspace-delegering opprettes ikke av dette oppsettet. Andre ressurser og IAM-medlemmer i prosjektet beholdes.
 
-Krever Terraform 1.7+ (verifisert med 1.13.5), gcloud og Google Application Default Credentials med tilgang til prosjektet. Google-provider er låst i `.terraform.lock.hcl`. Bruk `gcloud auth application-default login` hvis nødvendig.
+Krever Terraform 1.7+ (verifisert med 1.17.3), gcloud og Google Application Default Credentials med tilgang til prosjektet. Google-provider er låst i `.terraform.lock.hcl`. Bruk `gcloud auth application-default login` hvis nødvendig.
 
 ## Automatisk utrulling
 
@@ -35,7 +35,7 @@ Etter vellykket import kan `infra/imports.auto.tf.json` fjernes. State ligger i 
 
 Endre standardverdier i `variables.tf`, eller overstyr dem i `private.auto.tfvars.json`: `schedule`, `time_zone`, `active`, `image`, `region`, `scheduler_region` og `runner_environment`. Ved endring av tidspunkt eller ukedager må også fraværsvarselet i `missed-run.promql` tilpasses. `TIME_ZONE` i runnerens miljø bestemmer datoer og daglig deduplisering, og bør følge `time_zone`.
 
-Standardplanen er `0 9 * * 1-5` i `Europe/Oslo`. Fraværsvarselet sjekker siste 25 timer bare mandag–fredag fra kl. 09.00 UTC, etter morgenkjøringen både sommer og vinter. Dette gir alarm ved uteblitt mandagskjøring uten helgevarsler. `python3 scripts/check_monitoring.py` fra repository-roten verifiserer helgegapet, mandag, sommer-/vintertid og manglende måledata med en installert `promtool` (verifisert med 3.7.3).
+Standardplanen er `0 9 * * 1-5` i `Europe/Oslo`. Fraværsvarselet sjekker siste 25 timer bare mandag–fredag fra kl. 09.00 UTC, etter morgenkjøringen både sommer og vinter. Dette gir alarm ved uteblitt mandagskjøring uten helgevarsler. `python3 scripts/check_monitoring.py` fra repository-roten verifiserer helgegapet, mandag, sommer-/vintertid og manglende måledata med en installert `promtool` (verifisert med 3.17.0).
 
 ```sh
 terraform -chdir=infra plan -out=../.local/change.tfplan
@@ -50,7 +50,7 @@ gcloud builds submit --project=<project> --region=europe-north1 \
   --tag=europe-north1-docker.pkg.dev/<project>/ventilation/runner:<version>
 ```
 
-Terraform apply starter ingen Cloud Run-kjøring og sender ingen prøvemeldinger. Kjør testjobben separat som beskrevet i hoved-README. `active = false` pauser planen, deaktiverer varsler og setter produksjonsjobben i dry-run. En midlertidig pause med gcloud er mulig; neste Terraform apply avstemmer den mot `active`.
+Terraform apply starter ingen Cloud Run-kjøring og sender ingen prøvemeldinger. Kjør testjobben separat som beskrevet i [bookingveiledningen](../docs/klubbhus-ventilation.md). `active = false` pauser planen, deaktiverer varsler og setter produksjonsjobben i dry-run. En midlertidig pause med gcloud er mulig; neste Terraform apply avstemmer den mot `active`.
 
 ## Nytt miljø
 

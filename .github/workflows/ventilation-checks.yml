@@ -5,12 +5,18 @@ on:
     paths:
       - 'src/**'
       - 'test/**'
-      - 'docs/klubbhus-ventilation-messages.json'
+      - 'docs/**'
+      - '*.md'
       - 'package.json'
-      - 'pnpm-*.yaml'
+      - 'bun.lock'
+      - 'bunfig.toml'
+      - '.editorconfig'
       - 'tsconfig.json'
       - 'Dockerfile'
-      - '.github/workflows/ventilation-checks.yml'
+      - '.github/workflows/**'
+      - '.github/*.json'
+      - '.dockerignore'
+      - '.gcloudignore'
       - 'infra/**'
       - 'scripts/**'
   push:
@@ -18,12 +24,18 @@ on:
     paths:
       - 'src/**'
       - 'test/**'
-      - 'docs/klubbhus-ventilation-messages.json'
+      - 'docs/**'
+      - '*.md'
       - 'package.json'
-      - 'pnpm-*.yaml'
+      - 'bun.lock'
+      - 'bunfig.toml'
+      - '.editorconfig'
       - 'tsconfig.json'
       - 'Dockerfile'
-      - '.github/workflows/ventilation-checks.yml'
+      - '.github/workflows/**'
+      - '.github/*.json'
+      - '.dockerignore'
+      - '.gcloudignore'
       - 'infra/**'
       - 'scripts/**'
 permissions:
@@ -32,25 +44,22 @@ jobs:
   check:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: pnpm/action-setup@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v7.0.1
+      - uses: oven-sh/setup-bun@v2.2.0
         with:
-          node-version: '26'
-          cache: pnpm
-      - run: pnpm install --frozen-lockfile
-      - run: pnpm check
-      - run: pnpm build
+          bun-version-file: package.json
+      - run: bun install --frozen-lockfile
+      - run: bun run check
   terraform:
     runs-on: ubuntu-latest
     defaults:
       run:
         working-directory: infra
     steps:
-      - uses: actions/checkout@v4
-      - uses: hashicorp/setup-terraform@v3
+      - uses: actions/checkout@v7.0.1
+      - uses: hashicorp/setup-terraform@v4.0.1
         with:
-          terraform_version: '1.13.5'
+          terraform_version: '1.17.3'
           terraform_wrapper: false
       - run: terraform fmt -check -recursive
       - run: terraform init -backend=false -input=false -lockfile=readonly
@@ -62,7 +71,7 @@ jobs:
       - name: Install promtool
         working-directory: ${{ runner.temp }}
         env:
-          PROMETHEUS_VERSION: '3.7.3'
+          PROMETHEUS_VERSION: '3.17.0'
         run: |
           archive="prometheus-${PROMETHEUS_VERSION}.linux-amd64.tar.gz"
           release="https://github.com/prometheus/prometheus/releases/download/v${PROMETHEUS_VERSION}"
@@ -86,7 +95,7 @@ jobs:
     env:
       TF_IN_AUTOMATION: 'true'
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7.0.1
         with:
           persist-credentials: false
       - name: Load private deployment configuration
@@ -108,10 +117,10 @@ jobs:
         run: |
           printf 'GOOGLE_OAUTH_ACCESS_TOKEN=%s\n' "$DEPLOYMENT_TOKEN" >> "$GITHUB_ENV"
           printf 'CLOUDSDK_AUTH_ACCESS_TOKEN=%s\n' "$DEPLOYMENT_TOKEN" >> "$GITHUB_ENV"
-      - uses: google-github-actions/setup-gcloud@v3
-      - uses: hashicorp/setup-terraform@v3
+      - uses: google-github-actions/setup-gcloud@v3.0.1
+      - uses: hashicorp/setup-terraform@v4.0.1
         with:
-          terraform_version: '1.13.5'
+          terraform_version: '1.17.3'
           terraform_wrapper: false
       - name: Build and push runner
         id: image

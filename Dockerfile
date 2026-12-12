@@ -1,19 +1,14 @@
-FROM node:26-bookworm-slim AS build
+FROM oven/bun:1.4.5-slim AS dependencies
 WORKDIR /app
-RUN npm install --global pnpm@12.24.0
-COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
-RUN pnpm install --frozen-lockfile
-COPY tsconfig.json ./
-COPY src ./src
-COPY docs/klubbhus-ventilation-messages.json ./docs/klubbhus-ventilation-messages.json
-RUN pnpm build && pnpm prune --prod
+COPY package.json bun.lock ./
+RUN bun install --frozen-lockfile --production
 
-FROM node:26-bookworm-slim
+FROM oven/bun:1.4.5-slim
 ENV NODE_ENV=production
 WORKDIR /app
-COPY --from=build --chown=node:node /app/node_modules ./node_modules
-COPY --from=build --chown=node:node /app/dist ./dist
-COPY --from=build --chown=node:node /app/docs ./docs
-COPY --from=build --chown=node:node /app/package.json ./package.json
-USER node
-CMD ["node", "dist/main.js"]
+COPY --from=dependencies --chown=bun:bun /app/node_modules ./node_modules
+COPY --chown=bun:bun package.json tsconfig.json ./
+COPY --chown=bun:bun src ./src
+COPY --chown=bun:bun docs/klubbhus-ventilation-messages.json ./docs/klubbhus-ventilation-messages.json
+USER bun
+CMD ["bun", "--no-env-file", "src/main.ts"]

@@ -8,73 +8,55 @@ on:
         description: Which channel would you like to send the message to?
         default: C07A7FY6YR1
   schedule:
-    - cron: "0 14 * * 5" # at 14:00 (16:00 our time due to UTC) on every Friday (https://crontab.guru/#0_14_*_*_5)
+    - cron: '0 14 * * 5' # Friday at 14:00 UTC (15:00/16:00 in Oslo).
 
-env:
-  SLACK_BOT_TOKEN: ${{ secrets.SLACK_BOT_TOKEN }}
+permissions:
+  contents: write
+
+concurrency:
+  group: friday-reminder
+  cancel-in-progress: false
 
 jobs:
   friday-reminder:
-    runs-on: macos-latest
+    runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7.0.1
 
-      - name: Read current index
-        id: read_index
+      - name: Prepare message
+        env:
+          CHANNEL: ${{ inputs.channel || 'CQ3EXM36X' }}
         run: |
-          if [ -f .github/current_index.txt ]; then
-            index=$(cat .github/current_index.txt)
-          else
-            index=0
+          index=$(cat .github/current_index.txt)
+          total_messages=$(jq 'length' .github/freitag.json)
+          if [ "$index" -ge "$total_messages" ]; then
+            index=$((total_messages - 1))
           fi
-          echo "index=$index" >> $GITHUB_ENV
+          jq --argjson index "$index" --arg channel "$CHANNEL" '
+            .[$index] | (.message + "\n\n" + .url) as $text |
+            {channel: $channel, text: $text, blocks: [
+              {type: "section", text: {type: "mrkdwn", text: $text}}
+            ]}
+          ' .github/freitag.json > "$RUNNER_TEMP/friday-payload.json"
+          echo "index=$index" >> "$GITHUB_ENV"
 
-      - name: Read message from freitag.json
-        id: read_json
-        run: |
-          message=$(jq -r ".[$index].message // empty" .github/freitag.json)
-          url=$(jq -r ".[$index].url // empty" .github/freitag.json)
-          if [ -z "$message" ]; then
-            index=$(jq 'length - 1' .github/freitag.json)
-            message=$(jq -r ".[$index].message" .github/freitag.json)
-            url=$(jq -r ".[$index].url" .github/freitag.json)
-          fi
-          message="${message//$'\n'/\\n}"
-          echo "message<<EOF" >> $GITHUB_OUTPUT
-          echo "$message" >> $GITHUB_OUTPUT
-          echo "EOF" >> $GITHUB_OUTPUT
-          echo "url=$url" >> $GITHUB_OUTPUT
-          echo "index=$index" >> $GITHUB_ENV
+      - name: Send Friday reminder
+        uses: slackapi/slack-github-action@v4.1.0
+        with:
+          method: chat.postMessage
+          token: ${{ secrets.SLACK_BOT_TOKEN }}
+          errors: true
+          payload-file-path: ${{ runner.temp }}/friday-payload.json
 
       - name: Update index
         if: github.event_name == 'schedule'
         run: |
-          new_index=$((index + 1))
           total_messages=$(jq 'length' .github/freitag.json)
-          if [ $new_index -ge $total_messages ]; then
-            new_index=0
-          fi
-          echo $new_index > .github/current_index.txt
-          git config --global user.name 'github-actions'
-          git config --global user.email 'github-actions@github.com'
+          new_index=$(((index + 1) % total_messages))
+          echo "$new_index" > .github/current_index.txt
+          git config user.name 'github-actions'
+          git config user.email 'github-actions@github.com'
           git add .github/current_index.txt
           git commit -m "Update current index to $new_index"
           git push
-
-      - name: Send friday reminder
-        uses: slackapi/slack-github-action@v1.26.0
-        with:
-          channel-id: ${{ inputs.channel || 'CQ3EXM36X' }}
-          payload: |
-            {
-              "blocks": [
-                {
-                  "type": "section",
-                  "text": {
-                    "type": "mrkdwn",
-                    "text": "${{ steps.read_json.outputs.message }} \n\n ${{ steps.read_json.outputs.url }}"
-                  }
-                }
-              ]
-            }

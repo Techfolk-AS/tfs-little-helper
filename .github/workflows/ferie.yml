@@ -3,22 +3,28 @@ name: Juleferie reminder
 on:
   workflow_dispatch:
   schedule:
-    - cron: "0 8 20 11 *" # “At 08:00 (10:00 our time due to runners using UTC) on day-of-month 20 in November.” (https://crontab.guru/#0_8_20_11_*)
+    - cron: '0 8 20 11 *' # November 20 at 08:00 UTC (09:00 in Oslo).
 
 env:
   CHANNEL: CQGQJFW6B
-  SLACK_BOT_TOKEN: ${{ secrets.SLACK_BOT_TOKEN }}
+
+permissions:
+  contents: read
 
 jobs:
   ferie-reminder:
-    runs-on: macos-latest
+    runs-on: ubuntu-latest
     steps:
-      - name: Send utlegg reminder
-        uses: slackapi/slack-github-action@v1.26.0
+      - name: Send holiday reminder
+        uses: slackapi/slack-github-action@v4.1.0
         with:
-          channel-id: ${{ env.CHANNEL }}
+          method: chat.postMessage
+          token: ${{ secrets.SLACK_BOT_TOKEN }}
+          errors: true
           payload: |
             {
+              "channel": ${{ toJSON(env.CHANNEL) }},
+              "text": "Informasjon om ferieavvikling og fravær.",
               "blocks": [
                 {
                   "type": "header",

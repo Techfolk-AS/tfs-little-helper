@@ -1,4 +1,5 @@
 import { Firestore } from '@google-cloud/firestore';
+
 import type { Booking, Delivery } from './model.js';
 
 export interface StateStore {
@@ -18,7 +19,7 @@ export class Store implements StateStore {
   }
   async claimRun(id: string, now: Date) {
     const ref = this.db.doc(`${this.root}/locks/runner`);
-    return this.db.runTransaction(async tx => {
+    return this.db.runTransaction(async (tx) => {
       const lock = (await tx.get(ref)).data();
       if (lock && Number(lock.expiresAt) > now.getTime()) return false;
       tx.set(ref, { holder: id, expiresAt: now.getTime() + 15 * 60_000 });
@@ -27,22 +28,36 @@ export class Store implements StateStore {
   }
   async releaseRun(id: string) {
     const ref = this.db.doc(`${this.root}/locks/runner`);
-    await this.db.runTransaction(async tx => { if ((await tx.get(ref)).data()?.holder === id) tx.delete(ref); });
+    await this.db.runTransaction(async (tx) => {
+      if ((await tx.get(ref)).data()?.holder === id) tx.delete(ref);
+    });
   }
   async list() {
-    return (await this.db.collection(`${this.root}/bookings`).get()).docs.map(doc => doc.data() as Booking);
+    return (await this.db.collection(`${this.root}/bookings`).get()).docs.map(
+      (doc) => doc.data() as Booking,
+    );
   }
-  async save(booking: Booking) { await this.db.doc(`${this.root}/bookings/${booking.key}`).set(booking); }
+  async save(booking: Booking) {
+    await this.db.doc(`${this.root}/bookings/${booking.key}`).set(booking);
+  }
   async reserve(key: string, delivery: Delivery) {
     const ref = this.db.doc(`${this.root}/bookings/${key}`);
-    return this.db.runTransaction(async tx => {
+    return this.db.runTransaction(async (tx) => {
       const current = (await tx.get(ref)).data() as Booking | undefined;
-      if (!current || current.acknowledgedAt || current.pending || current.lastSentLocalDate === delivery.localDate) return false;
+      if (
+        !current ||
+        current.acknowledgedAt ||
+        current.pending ||
+        current.lastSentLocalDate === delivery.localDate
+      )
+        return false;
       tx.update(ref, { pending: delivery });
       return true;
     });
   }
   async finishRun(id: string, result: object) {
-    await this.db.doc(`${this.root}/runs/${id}`).set({ ...result, finishedAt: new Date().toISOString() });
+    await this.db
+      .doc(`${this.root}/runs/${id}`)
+      .set({ ...result, finishedAt: new Date().toISOString() });
   }
 }

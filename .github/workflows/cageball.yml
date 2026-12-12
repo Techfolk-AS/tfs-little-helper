@@ -3,22 +3,28 @@ name: Cageball reminder
 on:
   workflow_dispatch:
   schedule:
-    - cron: "0 7 * * 1" # at 7:00 (9:00 our time due to UTC) on every Monday (https://crontab.guru/#0_7_*_*_1)
+    - cron: '0 7 * * 1' # Monday at 07:00 UTC (08:00/09:00 in Oslo).
 
 env:
   CHANNEL: C030UNRQ08M
-  SLACK_BOT_TOKEN: ${{ secrets.SLACK_BOT_TOKEN }}
+
+permissions:
+  contents: read
 
 jobs:
   cageball-reminder:
-    runs-on: macos-latest
+    runs-on: ubuntu-latest
     steps:
       - name: Send Cageball reminder
-        uses: slackapi/slack-github-action@v1.26.0
+        uses: slackapi/slack-github-action@v4.1.0
         with:
-          channel-id: ${{ env.CHANNEL }}
+          method: chat.postMessage
+          token: ${{ secrets.SLACK_BOT_TOKEN }}
+          errors: true
           payload: |
             {
+              "channel": ${{ toJSON(env.CHANNEL) }},
+              "text": "Påmelding til Cageball onsdag kl. 19:10–20:00.",
               "blocks": [
                 {
                   "type": "section",

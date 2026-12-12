@@ -3,45 +3,56 @@ name: EOM Time Reporting Reminder
 on:
   workflow_dispatch:
   schedule:
-    - cron: "0 7 * * *" # https://crontab.guru/#0_7_*_*_*
+    - cron: '0 7 * * *' # https://crontab.guru/#0_7_*_*_*
 
 env:
   CHANNEL: CQGQJFW6B
-  SLACK_BOT_TOKEN: ${{ secrets.SLACK_BOT_TOKEN }}
+
+permissions:
+  contents: read
 
 jobs:
   eom-check:
-    runs-on: macos-latest
+    runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7.0.1
 
-      - name: Run EOM Check Script
-        run: .github/eom-check.sh
+      - uses: oven-sh/setup-bun@v2.2.0
+        with:
+          bun-version-file: package.json
+
+      - name: Check last working day
+        id: eom
+        run: bun scripts/eom-check.ts >> "$GITHUB_OUTPUT"
 
       - name: Send time reporting reminder
-        if: success()
-        uses: slackapi/slack-github-action@v1.26.0
+        if: steps.eom.outputs.should_send == 'true'
+        uses: slackapi/slack-github-action@v4.1.0
         with:
-          channel-id: ${{ env.CHANNEL }}
+          method: chat.postMessage
+          token: ${{ secrets.SLACK_BOT_TOKEN }}
+          errors: true
           payload: |
             {
-                "blocks": [
-                    {
-                        "type": "header",
-                        "text": {
-                            "type": "plain_text",
-                            "text": "Hei alle sammen :pug-wave:",
-                            "emoji": true
-                        }
-                    },
-                    {
-                        "type": "section",
-                        "text": {
-                            "type": "plain_text",
-                            "text": "Månedens siste arbeidsdag har kommet, og det er nå på tide å føre timene dine. Frist er klokken 12 i dag. :bufo-happy-hour:",
-                            "emoji": true
-                        }
-                    }
-                ]
+              "channel": ${{ toJSON(env.CHANNEL) }},
+              "text": "Husk å føre timer innen klokken 12 i dag.",
+              "blocks": [
+                {
+                  "type": "header",
+                  "text": {
+                    "type": "plain_text",
+                    "text": "Hei alle sammen :pug-wave:",
+                    "emoji": true
+                  }
+                },
+                {
+                  "type": "section",
+                  "text": {
+                    "type": "plain_text",
+                    "text": "Månedens siste arbeidsdag har kommet, og det er nå på tide å føre timene dine. Frist er klokken 12 i dag. :bufo-happy-hour:",
+                    "emoji": true
+                  }
+                }
+              ]
             }

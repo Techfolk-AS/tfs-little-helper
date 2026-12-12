@@ -1,22 +1,28 @@
-name: Jlbrd msg
+name: Julebord message
 
 on:
   workflow_dispatch:
 
 env:
   CHANNEL: CQGQJFW6B
-  SLACK_BOT_TOKEN: ${{ secrets.SLACK_BOT_TOKEN }}
+
+permissions:
+  contents: read
 
 jobs:
-  utlegg-reminder:
-    runs-on: macos-latest
+  julebord-message:
+    runs-on: ubuntu-latest
     steps:
-      - name: Send msg
-        uses: slackapi/slack-github-action@v1.26.0
+      - name: Send julebord message
+        uses: slackapi/slack-github-action@v4.1.0
         with:
-          channel-id: ${{ env.CHANNEL }}
+          method: chat.postMessage
+          token: ${{ secrets.SLACK_BOT_TOKEN }}
+          errors: true
           payload: |
             {
+              "channel": ${{ toJSON(env.CHANNEL) }},
+              "text": "Et julebordsdikt til Techfolk.",
               "blocks": [
                 {
                   "type": "section",
